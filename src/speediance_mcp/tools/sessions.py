@@ -9,6 +9,7 @@ from ..speediance.parsing import (
     rowing_telemetry, session_uuid,
 )
 from ..speediance.routes import FREE_ROUTE, MANUAL_TYPE
+from ..speediance.telemetry import strength_telemetry
 from ._common import is_health_import, other_activity, parse_date, parse_month, session_exercises
 
 ROWING_GAP_NOTE = ("No per-interval detail for this session: it has no rowing telemetry and isn't a "
@@ -43,6 +44,37 @@ def get_calendar(app, month: str) -> dict:
                       "trainingTime": record.get("trainingTime"), "totalCapacity": record.get("totalCapacity"),
                       "calorie": record.get("calorie")})
     return {"month": month, "displayUnit": app.api.unit, "days": [by_date[k] for k in sorted(by_date) if k]}
+
+
+def get_session_telemetry(app, training_id: int) -> dict:
+    """Read strength telemetry for ONE completed session owned by this account.
+
+    Use a trainingId from get_calendar. Returns independent power, velocity, ROM,
+    resistance and timing channels where recorded, plus device-reported scores.
+    Channels can have unequal lengths; never pair samples across channels by index.
+    This first version supports exercise-list payloads, not Free Lift or manual logs.
+    It does not measure RIR or muscular failure, and it never writes training data.
+    """
+    base = {"trainingId": int(training_id), "displayUnit": app.api.unit}
+    try:
+        record = app.api.find_session(training_id)
+    except SessionNotFound:
+        return {**base, "available": False, "resolvedType": False, "exercises": [],
+                "reason": "Session is not in this account's training history."}
+    base.update(resolvedType=True, title=record.get("title"),
+                date=str(record.get("startTime", ""))[:10], sessionType=record.get("type"))
+    if record.get("type") == MANUAL_TYPE:
+        return {**base, "available": False, "exercises": [],
+                "reason": "Manual sessions do not contain machine telemetry."}
+    route, payload = app.api.session_payload(record)
+    base["detailType"] = route
+    if route == FREE_ROUTE or not isinstance(payload, list):
+        return {**base, "available": False, "exercises": [],
+                "reason": "This session uses a payload format not supported by this telemetry parser."}
+    result = strength_telemetry(payload, app.api.unit)
+    if not result["available"]:
+        result["reason"] = "No supported strength telemetry or device scores were recorded."
+    return {**base, **result}
 
 
 def _heart_rate_present(exercises: list[dict]) -> bool:

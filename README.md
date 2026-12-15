@@ -301,6 +301,7 @@ data dir; `create_workout` and `update_workout` flag any avoided exercise they w
 | `check_connection` | Verify the Speediance login is live |
 | `get_calendar` | A month's scheduled and completed sessions |
 | `get_session_detail` | One session's per-exercise log — sets, reps, weights; rowing pace/power; guided-cardio intervals |
+| `get_session_telemetry` | Read available strength telemetry and device scores for a completed session |
 | `get_heart_rate` | A watch-paired session's heart-rate curve and summary |
 | `get_training_stats` | Totals between two dates |
 | `get_athlete_snapshot` | Profile, coaching memory and recent sessions in one call |
@@ -367,6 +368,24 @@ Claude re-checks the workout against them.
 Guided cardio sessions (like "Aerobic Rowing") also get per-interval rows. Rowing done as a course or custom
 workout gets a `rowing` block instead: the machine records a sample every few seconds, so each programmed
 piece reports its stroke rate, pace, watts, and how much of it stayed inside the target stroke-rate band.
+
+## Strength telemetry
+
+`get_session_telemetry(training_id)` is a read-only tool for a completed session. Get the session ID
+from `get_calendar`, then request telemetry alongside `get_session_detail` for the same ID.
+
+Where recorded, the tool exposes independent left/right power (W), rope speed (m/s), range of motion
+(m), resistance in the account's display unit, and documented timing and timestamp channels. It also
+returns device-reported exercise scores. Unknown timing units are returned as `null` rather than guessed.
+
+Channels can contain unequal numbers of samples. Their indices must not be used to join measurements
+across channels. Missing or invalid samples are preserved as `null`; unavailable channels are omitted.
+Device scores are not an independent assessment of exercise form. Neither true RIR nor muscle failure
+is measured. Free Lift and manual sessions are not supported by this first version, and older sessions
+may not contain telemetry. The tool does not write training data.
+
+Example: *"Find my latest completed strength workout, then show its available telemetry for each set.
+Report any missing channels and do not infer cross-channel rep alignment."*
 
 ## Troubleshooting
 

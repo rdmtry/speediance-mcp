@@ -73,6 +73,7 @@ UNITS — every weight is already in the account's displayUnit. Never convert.
 TOOLS = (
     account.check_connection,
     sessions.get_calendar, sessions.get_session_detail, sessions.get_heart_rate, sessions.get_training_stats,
+    sessions.get_session_telemetry,
     coaching.get_athlete_snapshot, coaching.get_strength_profile, coaching.compare_sessions, coaching.suggest_load,
     coaching.get_muscle_balance,
     exercises.list_exercises, exercises.get_exercise, exercises.mark_exercise, exercises.list_accessories,

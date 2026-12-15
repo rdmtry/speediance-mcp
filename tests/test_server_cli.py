@@ -21,6 +21,7 @@ from tests.helpers import CREDS, FakeSpeediance, api_error, make_app
 
 EXPECTED_TOOLS = {
     "check_connection", "get_calendar", "get_session_detail", "get_exercise_history", "get_athlete_snapshot",
+    "get_session_telemetry",
     "get_strength_profile", "list_exercises", "mark_exercise", "list_my_workouts", "get_workout",
     "create_workout", "update_workout", "delete_workout", "schedule_workout", "suggest_load",
     "get_preferences", "set_preferences", "remember_fact", "forget_fact", "list_facts", "import_facts",
@@ -31,7 +32,7 @@ EXPECTED_TOOLS = {
 
 
 class TestServer(unittest.TestCase):
-    def test_exactly_the_32_tools_with_descriptions(self):
+    def test_exactly_the_33_tools_with_descriptions(self):
         app, _ = make_app(self)
         tools = asyncio.run(build_server(app).list_tools())
         self.assertEqual({t.name for t in tools}, EXPECTED_TOOLS)
@@ -39,6 +40,9 @@ class TestServer(unittest.TestCase):
         detail = next(t for t in tools if t.name == "get_session_detail")
         schema = detail.input_schema if hasattr(detail, "input_schema") else detail.inputSchema
         self.assertEqual(set(schema["properties"]), {"training_id", "type"})
+        telemetry = next(t for t in tools if t.name == "get_session_telemetry")
+        telemetry_schema = telemetry.input_schema if hasattr(telemetry, "input_schema") else telemetry.inputSchema
+        self.assertEqual(set(telemetry_schema["properties"]), {"training_id"})
 
     def test_instructions_cover_the_curated_facts(self):
         from speediance_mcp.server import INSTRUCTIONS
